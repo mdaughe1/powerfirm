@@ -800,6 +800,46 @@ app.use((req, res, next) => {
   if (m && KIND_RE.test(m[1])) return res.redirect(301, `/${m[1]}/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`);
   next();
 });
+// ---------------------------------------------------------------- Power Tax → Power Time
+// POST /integrations/power-tax/time {account, entries:[{ref, date, person, client, project, hours, billable, rate, notes}]}
+// Power Tax records time on tax engagements and sends it here as Power Time entries for the client account. An entry is
+// matched by its ref (Power Tax's id), so sending it again updates it instead of adding a copy; {ref, deleted:true} removes it.
+// The caller sends x-integration-key equal to POWER_TAX_TIME_KEY. Each person must be someone in that account (Power Firm People).
+const ptKeyOk = (req) => { const want = process.env.POWER_TAX_TIME_KEY || '', got = String(req.headers['x-integration-key'] || '');
+  return want.length >= 24 && got.length === want.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want)); };
+app.post('/integrations/power-tax/time', express.json({ limit: '200kb' }), wrap(async (req, res) => {
+  if (!ptKeyOk(req)) throw err(401, 'Missing or wrong integration key.');
+  const b = req.body || {}; const acct = String(b.account || '').trim().slice(0, 40);
+  if (!acct) throw err(400, 'Send the Power Firm account code.');
+  const entries = Array.isArray(b.entries) ? b.entries.slice(0, 500) : []; if (!entries.length) throw err(400, 'No entries.');
+  const members = new Set((await people('time', acct)).map((p) => p.email));
+  const out = { created: 0, updated: 0, deleted: 0, problems: [] };
+  for (const e of entries) {
+    const ref = String(e.ref || '').slice(0, 120); if (!ref) { out.problems.push('An entry has no ref.'); continue; }
+    try {
+      const cur = await one(`SELECT TOP 1 RecordId FROM apps.Record WHERE Kind = 'time' AND Account = @a AND Entity = 'entries' AND Deleted = 0 AND JSON_VALUE(Sys, '$.ref') = @r`,
+        { a: [sql.NVarChar(40), acct], r: [sql.NVarChar(120), 'powertax:' + ref] });
+      const who = { email: 'power-tax@integration' }; const hq = { kind: 'time', acct, user: who };
+      if (e.deleted) { if (cur) { await query('UPDATE apps.Record SET Deleted = 1, UpdatedBy = @w, UpdatedAt = SYSUTCDATETIME() WHERE RecordId = @i', { w: [sql.NVarChar(254), who.email], i: [sql.BigInt, cur.RecordId] }); await history(q0, hq, cur.RecordId, 'deleted', 'from Power Tax'); out.deleted++; } continue; }
+      const person = String(e.person || '').toLowerCase().slice(0, 254);
+      if (!EMAIL_RE.test(person)) throw new Error('person must be an email address');
+      if (members.size && !members.has(person)) throw new Error(`${person} isn't a member of this account in Power Firm`);
+      const date = String(e.date || ''); if (!DATE_RE.test(date)) throw new Error('date must be YYYY-MM-DD');
+      const hours = Math.round(Number(e.hours) * 100) / 100; if (!(hours > 0 && hours <= 24)) throw new Error('hours must be more than 0 and at most 24');
+      const data = { date, person, client: String(e.client || '').trim().slice(0, 200) || '(no client)', project: String(e.project || '').trim().slice(0, 200), hours,
+        billable: e.billable !== false, rate: e.rate == null || e.rate === '' ? null : Math.round(Number(e.rate) * 100) / 100, notes: String(e.notes || '').slice(0, 5000) };
+      if (cur) {
+        await query('UPDATE apps.Record SET Data = @d, UpdatedBy = @w, UpdatedAt = SYSUTCDATETIME() WHERE RecordId = @i', { d: [sql.NVarChar(sql.MAX), JSON.stringify(data)], w: [sql.NVarChar(254), who.email], i: [sql.BigInt, cur.RecordId] });
+        await history(q0, hq, cur.RecordId, 'updated', 'from Power Tax'); out.updated++;
+      } else {
+        const [row] = await query(`INSERT apps.Record (Kind, Account, Entity, Data, Sys, CreatedBy, UpdatedBy) OUTPUT inserted.RecordId VALUES ('time', @a, 'entries', @d, @s, @w, @w)`,
+          { a: [sql.NVarChar(40), acct], d: [sql.NVarChar(sql.MAX), JSON.stringify(data)], s: [sql.NVarChar(sql.MAX), JSON.stringify({ ref: 'powertax:' + ref, source: 'Power Tax' })], w: [sql.NVarChar(254), person] });
+        await history(q0, hq, row.RecordId, 'created', 'from Power Tax'); out.created++;
+      }
+    } catch (x) { out.problems.push(`${ref}: ${x.message}`); }
+  }
+  res.json(out);
+}));
 for (const kind of Object.keys(KINDS)) app.use(`/${kind}`, kindRouter(kind));
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((e, req, res, next) => { // eslint-disable-line no-unused-vars
