@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign a document · Power Sign</title>
+<link rel="icon" href="/assets/app-icons/sign.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/sign.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <span class="brand"><picture><source srcset="/assets/logo-horizontal-dark.svg" media="(prefers-color-scheme: dark)"><img src="/assets/logo-horizontal.svg" alt="Power Firm" width="236" height="60"></picture><small>Power Sign</small></span>
+</div></header>
+<main><div class="wrap" style="max-width:900px">
+  <div id="msg" class="notice hide" role="status"></div>
+  <div id="doc" class="hide">
+    <h1 id="title" style="font-size:1.5rem"></h1>
+    <p class="muted" id="from"></p>
+    <div class="panel hide" id="message-box" style="margin-bottom:16px"><p id="message" style="margin:0;white-space:pre-wrap"></p></div>
+    <p><a class="btn secondary" id="open" href="#" target="_blank" rel="noopener">Open the document in a new tab</a></p>
+    <iframe class="pdf" id="pdf" title="Document to sign"></iframe>
+    <form class="panel" id="sign-form" style="margin-top:16px" novalidate>
+      <h2 style="font-size:1.2rem">Sign</h2>
+      <div class="field"><label for="name">Type your full name</label><input id="name" autocomplete="name"></div>
+      <label class="check"><input type="checkbox" id="agree"> <span>I have read the document. I agree to sign it electronically, and that my typed name above is my signature, with the same effect as a handwritten signature.</span></label>
+      <div class="row"><button type="submit" id="sign-btn">Sign the document</button><button type="button" class="link" id="decline">I don't want to sign</button></div>
+      <p class="small muted" style="margin:10px 0 0">When you sign, the time, your IP address and browser, and a fingerprint of this exact document are recorded.</p>
+    </form>
+    <form class="panel hide" id="decline-form" style="margin-top:16px" novalidate>
+      <h2 style="font-size:1.2rem">Decline to sign</h2>
+      <div class="field"><label for="reason">Reason (optional; the sender sees it)</label><textarea id="reason" rows="3"></textarea></div>
+      <div class="row"><button type="submit" class="danger">Decline</button><button type="button" class="secondary" id="back">Back</button></div>
+    </form>
+    <div class="panel hide" id="done" style="margin-top:16px"></div>
+  </div>
+</div></main>
+</body>
+</html>

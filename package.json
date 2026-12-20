@@ -1,0 +1,15 @@
+{
+  "name": "power-firm-apps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Power Firm client apps: Books, Tax, Time, Sign, Manage, CRM and Sales, signed in from the Power Firm portal.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@azure/identity": "^4.14.1",
+    "express": "^4.22.3",
+    "mssql": "^11.0.3"
+  }
+}
